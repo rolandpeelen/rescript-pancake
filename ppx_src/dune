@@ -1,0 +1,12 @@
+(library
+ (name pancake_ppx)
+ (kind ppx_rewriter)
+ (libraries ppxlib)
+ (modules pancake_ppx))
+
+(executable
+ (name pancake_ppx_bin)
+ (public_name rescript-pancake-ppx)
+ (package rescript-pancake-ppx)
+ (libraries pancake_ppx ppxlib)
+ (modules pancake_ppx_bin))

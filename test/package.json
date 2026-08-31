@@ -1,0 +1,7 @@
+{
+  "name": "rescript-pancake-test",
+  "private": true,
+  "dependencies": {
+    "rescript-pancake": "file:.."
+  }
+}

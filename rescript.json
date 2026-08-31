@@ -1,0 +1,17 @@
+{
+  "name": "rescript-pancake",
+  "sources": [
+    {
+      "dir": "src"
+    }
+  ],
+  "package-specs": {
+    "module": "commonjs",
+    "in-source": true
+  },
+  "suffix": ".res.js",
+  "warnings": {
+    "number": "+A-42",
+    "error": "+A-3-44-102"
+  }
+}

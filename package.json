@@ -1,12 +1,26 @@
 {
-  "name": "melange-pancake",
+  "name": "rescript-pancake",
   "version": "1.0.0",
   "license": "BSD-3-Clause",
+  "workspaces": ["test"],
   "scripts": {
-    "test": "jest --config",
-    "tdd": "jest --watchAll"
+    "build:ppx": "opam exec -- dune build ppx_src/pancake_ppx_bin.exe",
+    "build:rescript": "rescript build",
+    "build:test": "rescript build test",
+    "build": "bun run build:ppx && bun run build:rescript && bun run build:test",
+    "clean": "rescript clean && rescript clean test && opam exec -- dune clean",
+    "format": "rescript format src/*.res test/*.res",
+    "format:check": "rescript format --check src/*.res test/*.res",
+    "test": "bun run build && jest --config jest.config.js",
+    "test:watch": "jest --config jest.config.js --watchAll",
+    "tdd": "rescript build -w test"
+  },
+  "dependencies": {
+    "@rescript/runtime": "^12.3.1"
   },
   "devDependencies": {
-    "jest": "^26.5.2"
+    "fast-check": "^4.9.0",
+    "jest": "^30.5.0",
+    "rescript": "^12.3.1"
   }
 }

@@ -1,0 +1,20 @@
+#!/usr/bin/env sh
+
+SCRIPT_PATH=$0
+if [ -L "$SCRIPT_PATH" ]; then
+  LINK_TARGET=$(readlink "$SCRIPT_PATH")
+  case "$LINK_TARGET" in
+    /*) SCRIPT_PATH=$LINK_TARGET ;;
+    *) SCRIPT_PATH=$(dirname -- "$SCRIPT_PATH")/$LINK_TARGET ;;
+  esac
+fi
+
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$SCRIPT_PATH")" && pwd)
+DEV_BINARY="$SCRIPT_DIR/_build/default/ppx_src/pancake_ppx_bin.exe"
+
+if [ -x "$DEV_BINARY" ]; then
+  exec "$DEV_BINARY" "$@"
+fi
+
+echo "rescript-pancake PPX has not been built for this platform" >&2
+exit 1

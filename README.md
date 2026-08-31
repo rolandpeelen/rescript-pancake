@@ -1,218 +1,154 @@
-# :pancakes: - Pancake
-Named after the famous 40mm Canon 'pancake' lens, a lens that you'd always want
-with you since its so small.
+# rescript-pancake
 
-# Get started
-Install
-```
-opam install melange-pancake
-```
+`rescript-pancake` is a small, composable lens library for ReScript. It is named after
+Canon's compact 40mm pancake lens: a lens that is easy to keep with you.
 
-Add the library to your dune file. Note that this needs to happen in something that's pre-processed by melange.
-```
-(melange.emit
- (target main)
- (libraries 
-   melange-pancake.lib)
- (preprocess
-  (pps melange.ppx melange-pancake.ppx)))
+## Why lenses?
+
+A lens describes how to read and immutably update one focused value inside a
+larger value:
+
+```rescript
+type t<'whole, 'focus> = {
+  path: option<string>,
+  get: 'whole => 'focus,
+  set: ('focus, 'whole) => 'whole,
+}
 ```
 
-Use it in your project
-```
-open Pancake;
+Writing one of these records for every field is repetitive. Add `@pancake` to a
+record and the PPX generates pipe-friendly field composition functions instead.
 
-[@pancake]
-type t = {name: string}
+## Setup
 
-let t = {name: "hello"}
+Add the package to `package.json`, then list it as a ReScript dependency and
+enable its PPX in `rescript.json`:
 
-let () = t |> Lens.view(tNameLens) |> Js.log;
-```
-
-
-
-# Motivation
-Internally at [Tenzir](https://tenzir.com/) and also in my side-project 
-[Konfig](https://konfig.xyz/), lenses are heavily used to manage Redux state.
-At Konfig this is plain JS and done with the help of Ramda lenses, at Tenzir 
-this is done in ReasonML and we hand roll our lenses in the following way:
-
-```reason
-type lens('a, 'b) = {
-  get: 'a => 'b,
-  set: ('b, 'a) => 'a,
-};
-```
-This is great. Because with some small helper functions, we can make these 
-composeable, and get really powerful functionality. Unfortunately, this 
-requires loads of boilerplate as we have to write one for each record entry.
-This is cumbersome and in one of the Tenzir Hackathons, we decided to build 
-something that fixes it. Similar to [Lenses-PPX](https://github.com/Astrocoders/lenses-ppx)
-we wrote a PPX that adds this functionality. Unlike that library though, 
-we don't share the sum-type approach, but instead generate lenses in the structure
-we're used too. 
-Combined with the helper functions defined in this library, you get fully 
-typesafe lenses that are very easily composable for free (or well, at the 
-cost of an annotation).
-
-# Examples
-Let's take the following example:
-
-```reason
-[@pancake]
-type blog = {
-  id: int,
-  title: string,
-  body: option(string),
-};
-
-```
-Pancake will now generate all the needed lenses for the blog. So you can do
-things like:
-```reason
-let blog = {id: 0, title: "title", body: Some("body")};
-
-Lens.view(blogIdLens, blog); 
-// -> 0
-Lens.view(blogTitleLens, blog); 
-// -> "title"
-
-Lens.set(blogIdLens, 1, blog) 
-// -> {id: 1, title: "title", body: Some("body")}
+```json
+{
+  "dependencies": ["rescript-pancake"],
+  "ppx-flags": ["rescript-pancake/ppx"]
+}
 ```
 
-Pancake also gives you some Helper functions for dealing with `lists`, `options`,
-`arrays`, and `results`. So you can do things like:
+This repository builds the PPX with OCaml 4.14 because ReScript 12's PPX
+compatibility layer uses that AST. To set up a development checkout:
 
-#### Array / List
-*Lists and Arrays have pretty much the same syntax*
-```reason
-[@pancake]
-type metric = {speed: array(int)};
-
-let metric = {speed: [|0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10|]};
-
-Lens.view(metricSpeedLens >>- Lens.Array.atOrElse(1, 100), metric) 
-// -> 0
-Lens.view(metricSpeedLens >>- Lens.Array.atOrElse(-1, 100), metric) 
-// -> 10
-Lens.view(metricSpeedLens >>- Lens.Array.atOrElse(25, 100), metric) 
-// -> 100
-// being out of bounds returns the fallback
-
-Lens.set(metricSpeedLens >>- Lens.Array.atOrElse(1, 100), 100, metric)
-// -> {speed: [|0, 100, 2, 3, 4, 5, 6, 7, 8, 9, 10|]}
-Lens.set(metricSpeedLens >>- Lens.Array.atOrElse(-1, 100), 100, metric)
-// -> {speed: [|0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 100|]}
-Lens.set(metricSpeedLens >>- Lens.Array.atOrElse(25, 100), 100, metric)
-// -> {speed: [|0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 100|]} 
-// being out of bounds keeps the original array intact
+```sh
+opam switch create . 4.14.2 -y --deps-only
+bun install
+bun run test
 ```
 
-#### Option
-```reason
-[@pancake]
-type metric = {speed: option(int)};
-let metric = {speed: Some(10)};
+## Generated field composition
 
-Lens.view(metricSpeedLens >>- Lens.Option.orElse(1000), metric)
-// -> 10
-let metric = {speed: None};
-Lens.view(metricSpeedLens >>- Lens.Option.orElse(1000), metric)
-// -> 1000
+Given these records:
+
+```rescript
+open Pancake
+
+@pancake
+type address = {
+  country: string,
+}
+
+@pancake
+type person = {
+  name: string,
+  address: address,
+}
 ```
 
-```reason
-[@pancake]
-type metric = {speed: result(int, string)};
-let metric = {speed: Ok(10)};
+the PPX generates `addressCountryLens`, `personNameLens`, and
+`personAddressLens`. Each generated value is a function that composes its field
+lens with a parent lens. Start a path at `Lens.id` and pipe through the fields:
 
-Lens.view(metricSpeedLens >>- Lens.Result.orElse(1000), metric)
-// -> 10
-let metric = {speed: Error("Some Error")};
-Lens.view(metricSpeedLens >>- Lens.Result.orElse(1000), metric)
-// -> 1000
+```rescript
+let countryLens = Lens.id->personAddressLens->addressCountryLens
+
+let person = {
+  name: "Roland",
+  address: {country: "Netherlands"},
+}
+
+let country = Lens.view(countryLens, person)
+// "Netherlands"
+
+let moved = Lens.set(countryLens, "Switzerland", person)
+// {name: "Roland", address: {country: "Switzerland"}}
 ```
 
-#### All the way...
-Given some of the above elements, and the ability to compose lenses, it will give
-you the ability to do some pretty powerfull stuff...
+Conceptually, a generated field function looks like this:
 
-```reason
-[@pancake]
-type address = {country: option(string)};
-
-[@pancake]
-type company = {parsedAddress: result(address, string)};
-
-[@pancake]
-type account = {company: option(company)};
-
-let setCountry = (country, account) => Lens.set(
-  accountCompanyLens
-  >>- Lens.Option.orElse({parsedAddress: Error("No Parsed Address")})
-  >>- companyParsedAddressLens
-  >>- Lens.Result.orElse({country: None})
-  >>- addressCountryLens
-  >>- Lens.Option.orElse("Some Fallback Country"),
-  country,
-  account,
-);
-
-let emptyAccount = {company: None};
-// setCountry("Netherlands", emptyAccount)-> {company: Some({parsedAddress: Ok({country: Some("Netherlands")})})}
+```rescript
+let personAddressLens = parent =>
+  Lens.compose(parent, {
+    path: Some("address"),
+    get: person => person.address,
+    set: (address, person) => {...person, address},
+  })
 ```
 
-For more examples, check the tests.
+There are no custom infix operators. Composition uses ReScript's built-in pipe
+syntax or `Lens.compose` directly.
 
-# Other notes
-One of the other things added here is a 'path' for Js interop. This comes from a very specific use-case, where we need type-safety where we can't have any. For instance, when dynamically query'ing an object, or specifying a subquery.
+## Optional and fallible values
 
-```js
-someDbQueryBuilder
-.from("table")
-.eq("foo", baar)
+The helper lenses use the same parent-first convention, so they fit directly in
+a pipeline:
+
+```rescript
+@pancake
+type account = {
+  person: option<person>,
+}
+
+let fallbackPerson = {
+  name: "Unknown",
+  address: {country: "Unknown"},
+}
+
+let countryLens =
+  Lens.id
+  ->accountPersonLens
+  ->Lens.Option.orElse(fallbackPerson)
+  ->personAddressLens
+  ->addressCountryLens
+
+let updated = Lens.set(countryLens, "Switzerland", {person: None})
+// The missing person is created from fallbackPerson and then updated.
 ```
 
-There is currently no way to correctly type this in Reason, or at least say that when you run 'eq' that the type of the lhs is the same as the type on the rhs. With this `path`, you can create a wrapper that does this.
-```Reason
-open Pancake;
+Available helpers include:
 
-module Table = {
-  [@pancake]
-  type t = {
-    str: string,
-    bool,
-  };
-};
+- `Lens.Option.orElse` and `Lens.Option.orExn`
+- `Lens.Result.orElse` and `Lens.Result.orExn`
+- `Lens.Array.atOrElse`, `atOrExn`, `find`, and `findByLens`
+- `Lens.List.atOrElse`, `atOrExn`, `find`, and `findByLens`
 
-[@pancake]
-type db = {table: Table.t};
+Negative array and list indexes count from the end. Out-of-bounds setters leave
+the original collection unchanged.
 
-module QueryBuilder = {
-  type t;
+## Paths
 
-  external make: unit => t = "make";
-  [@mel.send.pipe: t] external run: unit => 'a = "make";
-  [@mel.send.pipe: t] external from': string => t = "from";
+Compositions made only from generated record fields retain a dotted path:
 
-  [@mel.send.pipe: t] external eq': (string, 'a) => t = "insert";
-
-  let from = (l: Lens.t(db, 'table), builder: t) => {
-    let path = Belt.Option.getExn(l.path);
-    builder |> from'(path);
-  };
-  let eq = (l: Lens.t('table, 'column), c: 'column, builder: t) => {
-    let path = Belt.Option.getExn(l.path);
-    builder |> eq'(path, c);
-  };
-};
-
-let query =
-  QueryBuilder.make()
-  |> QueryBuilder.from(dbTableLens)
-  |> QueryBuilder.eq(Table.tStrLens, "some-string")
-//  |> QueryBuilder.eq(Table.tBoolLens, "some-string")
-  |> QueryBuilder.run();
+```rescript
+let path = (Lens.id->personAddressLens->addressCountryLens).path
+// Some("address.country")
 ```
+
+Helpers whose traversal cannot be represented as a stable record path set the
+path to `None`.
+
+## Development
+
+```sh
+bun run build       # Build the native PPX, library, and test package
+bun run test        # Build and run the property-based tests
+bun run format      # Format ReScript sources
+bun run format:check
+```
+
+The tests use `fast-check` to verify the identity, get-put, put-get, and put-put
+lens laws, including generated and nested compositions.

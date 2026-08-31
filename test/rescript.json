@@ -1,0 +1,19 @@
+{
+  "name": "rescript-pancake-test",
+  "sources": [
+    {
+      "dir": "."
+    }
+  ],
+  "package-specs": {
+    "module": "commonjs",
+    "in-source": true
+  },
+  "suffix": ".res.js",
+  "dependencies": ["rescript-pancake"],
+  "ppx-flags": ["rescript-pancake/ppx"],
+  "warnings": {
+    "number": "+A-42",
+    "error": "+A-3-44-102"
+  }
+}

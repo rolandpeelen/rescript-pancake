@@ -9,5 +9,8 @@ _opam
 *.native
 *.install
 *.bs.js
+*.res.js
+**/lib/bs/
+**/lib/ocaml/
 ppx_src/_release
 ppx_src/node_modules

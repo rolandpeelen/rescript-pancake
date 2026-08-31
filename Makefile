@@ -1,7 +1,3 @@
-project_name = pancake
-
-DUNE = opam exec -- dune
-
 .DEFAULT_GOAL := help
 
 .PHONY: help
@@ -12,43 +8,45 @@ help: ## Print this help message
 	@echo "";
 
 .PHONY: create-switch
-create-switch: ## Create opam switch
-	opam switch create . 5.1.0 -y --deps-only
+create-switch: ## Create the ReScript-compatible PPX switch
+	opam switch create . 4.14.2 -y --deps-only
 
 .PHONY: init
 init: create-switch install ## Configure everything to develop this repository in local
 
 .PHONY: install
 install: ## Install development dependencies
-	yarn
-	opam update
-	opam install -y . --deps-only --with-test
+	opam install -y . --deps-only
+	bun install
 
 .PHONY: test
-test: ## Run tests using yest
-	$(DUNE) build
-	yarn test
+test: ## Run property-based tests
+	bun run test
 
 .PHONY: build
 build: ## Build the project
-	$(DUNE) build
+	bun run build
 
 .PHONY: build_verbose
 build_verbose: ## Build the project
-	$(DUNE) build --verbose
+	opam exec -- dune build ppx_src/pancake_ppx_bin.exe --verbose
+	rescript build -verbose
+	rescript build -verbose test
 
 .PHONY: clean
 clean: ## Clean build artifacts and other generated files
-	$(DUNE) clean
+	rescript clean
+	rescript clean test
+	opam exec -- dune clean
 
 .PHONY: format
-format: ## Format the codebase with ocamlformat
-	$(DUNE) build @fmt --auto-promote
+format: ## Format ReScript sources
+	bun run format
 
 .PHONY: format-check
 format-check: ## Checks if format is correct
-	$(DUNE) build @fmt
+	bun run format:check
 
 .PHONY: watch
 watch: ## Watch for the filesystem and rebuild on every change
-	$(DUNE) build --watch
+	bun run tdd
